@@ -1,0 +1,23 @@
+/* Forge: your changes to the bundled stylesheet. Preferences writes here; you can edit it too. Docs: https://github.com/jcrussell/forge/blob/main/docs/user/theming.md */
+
+.window-tiled-border {
+  border-width: 1px;
+}
+
+.window-tabbed-border {
+  border-width: 1px;
+  border-color: rgb(94,92,100);
+}
+
+.window-tabbed-tab {
+  border-color: rgba(94,92,100,0.6);
+}
+
+.window-tabbed-tab-active {
+  background-color: rgb(94,92,100);
+}
+
+.window-tilepreview-tabbed {
+  border-color: rgba(94,92,100,0.3);
+  background-color: rgba(94,92,100,0.2);
+}

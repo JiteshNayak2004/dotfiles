@@ -29,6 +29,12 @@ CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', HOME / '.config'))
 DATA = Path(os.environ.get('XDG_DATA_HOME', HOME / '.local/share'))
 STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state')) / 'dotfiles'
 DEFAULT_COMPONENTS = ['shell', 'terminal', 'nvim', 'editors', 'desktop', 'tasks', 'gnome', 'firefox']
+GNOME_BASES = {'wm': '/org/gnome/desktop/wm/', 'mutter': '/org/gnome/mutter/', 'media-keys': '/org/gnome/settings-daemon/plugins/media-keys/', 'interface': '/org/gnome/desktop/interface/', 'input-sources': '/org/gnome/desktop/input-sources/', 'extensions': '/org/gnome/shell/extensions/', 'shell': '/org/gnome/shell/', 'peripherals': '/org/gnome/desktop/peripherals/'}
+# State the extensions write for themselves, and saved window titles: never captured.
+GNOME_SKIP_KEYS = {'device-list', 'prefs-visible-page', 'recently-installed-apps', 'update-notifier-project-version', 'last-version-installed', 'config-sync-mtimes', 'config-version', 'css-last-update', 'css-updated', 'gnome-overrides-snapshot'}
+GNOME_SKIP_SECTIONS = {'smart-auto-move', 'just-perfection'}
+# /org/gnome/shell/ also holds history and other state, so only these are captured.
+GNOME_SHELL_KEYS = {'enabled-extensions', 'disable-user-extensions', 'favorite-apps'}
 START = '// BEGIN DOTFILES MANAGED\n'
 END = '// END DOTFILES MANAGED\n'
 
@@ -357,9 +363,9 @@ def gnome_plan(config):
     version = re.search(r'\d+', output('gnome-shell', '--version')).group()
     if version != '46':
         raise ValueError(f'GNOME {version} detected; captured settings support GNOME 46. Deselect gnome to install other components.')
-    bases = {'wm': '/org/gnome/desktop/wm/', 'mutter': '/org/gnome/mutter/', 'media-keys': '/org/gnome/settings-daemon/plugins/media-keys/', 'interface': '/org/gnome/desktop/interface/', 'input-sources': '/org/gnome/desktop/input-sources/', 'extensions': '/org/gnome/shell/extensions/', 'shell': '/org/gnome/shell/'}
-    if config.get('hardware_settings', False):
-        bases['peripherals'] = '/org/gnome/desktop/peripherals/'
+    bases = dict(GNOME_BASES)
+    if not config.get('hardware_settings', False):
+        del bases['peripherals']
     installed = set(output('gnome-extensions', 'list').splitlines())
     plan = []
     for name, base in bases.items():
@@ -394,6 +400,46 @@ def gnome_plan(config):
                         continue
                     plan.append((path, value))
     return plan
+
+
+def gnome_capture():
+    """Save this machine's GNOME settings and extension list into the repository."""
+    version = re.search(r'\d+', output('gnome-shell', '--version')).group()
+    if version != '46':
+        raise ValueError(f'GNOME {version} detected; capture from a GNOME 46 machine')
+    installed = output('gnome-extensions', 'list').splitlines()
+    enabled = []
+    for name, base in GNOME_BASES.items():
+        ini = configparser.RawConfigParser(interpolation=None)
+        ini.read_string(output('dconf', 'dump', base))
+        text = ''
+        for section in ini.sections():
+            if name == 'extensions' and section in GNOME_SKIP_SECTIONS:
+                continue
+            if name == 'shell' and section not in ['/', 'keybindings']:
+                continue
+            lines = []
+            for key, value in ini.items(section):
+                if key in GNOME_SKIP_KEYS or (name == 'shell' and section == '/' and key not in GNOME_SHELL_KEYS):
+                    continue
+                if name == 'shell' and key == 'enabled-extensions':
+                    enabled = [item for item in ast.literal_eval(value) if item in installed]
+                    value = repr(enabled)
+                lines.append(f'{key}={value}\n')
+            if lines:
+                text += f'[{section}]\n' + ''.join(lines) + '\n'
+        (REPO / f'gnome/{name}.dconf').write_text(text.rstrip('\n') + '\n')
+    extensions = []
+    for name in sorted(installed, key=str.lower):
+        path = DATA / 'gnome-shell/extensions' / name / 'metadata.json'
+        origin = 'user' if path.exists() else 'system'
+        if origin == 'system':
+            path = Path('/usr/share/gnome-shell/extensions') / name / 'metadata.json'
+        info = json.loads(path.read_text())
+        extensions.append({'uuid': name, 'name': info['name'], 'version': info.get('version'), 'shell_versions': info['shell-version'], 'origin': origin, 'enabled': name in enabled, 'installed': True})
+    data = {'baseline': 'Ubuntu 24.04 / GNOME Shell 46', 'extensions': extensions}
+    (REPO / 'gnome/extensions.json').write_text(json.dumps(data, indent=2) + '\n')
+    print('Captured GNOME settings. Review with git diff, then commit and push.')
 
 
 def apply(config, dry_run=False, config_write=None):
@@ -542,6 +588,12 @@ def install_gnome_extensions():
         if not item['enabled'] or item['uuid'] in installed:
             continue
         name = item['uuid']
+        if name == 'forge@jcrussell.github.io':
+            try:
+                run('bash', REPO / 'scripts/install-forge.sh')
+            except (OSError, subprocess.CalledProcessError) as error:
+                print(f'UNAVAILABLE: {name}: {error}')
+            continue
         query = urllib.parse.urlencode({'uuid': name, 'shell_version': version})
         try:
             info = json.loads(download('https://extensions.gnome.org/extension-info/?' + query))
@@ -640,7 +692,7 @@ def refresh(config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['setup', 'configure', 'apply', 'update', 'doctor', 'rollback', 'deps', 'tasks-setup', 'firefox-addons', 'refresh'])
+    parser.add_argument('command', choices=['setup', 'configure', 'apply', 'update', 'doctor', 'rollback', 'deps', 'tasks-setup', 'firefox-addons', 'refresh', 'capture'])
     parser.add_argument('backup', nargs='?')
     parser.add_argument('--config', help='Machine JSON; defaults to ~/.config/dotfiles/machine.json')
     parser.add_argument('--notebook', help='Notebook directory (setup/configure)')
@@ -663,6 +715,9 @@ def main():
             raise ValueError('Provide a backup ID from ~/.local/state/dotfiles/backups')
         with locked():
             restore(STATE / 'backups' / args.backup, args.force)
+        return 0
+    if args.command == 'capture':
+        gnome_capture()
         return 0
     configuring = args.command in ['setup', 'configure']
     path, config = load_config(args, configuring)

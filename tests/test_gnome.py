@@ -44,3 +44,33 @@ class GnomeIntegrationTests(unittest.TestCase):
             ''')
             result = subprocess.run(['dbus-run-session', '--', sys.executable, '-c', script, str(Path(__file__).parent)], env=environment, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_capture_skips_device_lists_and_window_titles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            environment = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / '.config'), XDG_DATA_HOME=str(home / '.local/share'), XDG_STATE_HOME=str(home / '.local/state'))
+            script = textwrap.dedent('''
+                import sys
+                sys.path.insert(0, sys.argv[1])
+                from test_setup import setup
+                base = '/org/gnome/shell/'
+                for key, value in {
+                    'enabled-extensions': "['absent@example']",
+                    'command-history': "['private']",
+                    'extensions/forge/tiling-mode-enabled': 'true',
+                    'extensions/Bluetooth-Battery-Meter/device-list': "['private']",
+                    'extensions/smart-auto-move/saved-windows': "'private'",
+                }.items():
+                    setup.run('dconf', 'write', base + key, value)
+                actual_output = setup.output
+                setup.output = lambda *args: '' if args == ('gnome-extensions', 'list') else actual_output(*args)
+                setup.REPO = setup.HOME / 'repo'
+                (setup.REPO / 'gnome').mkdir(parents=True)
+                setup.gnome_capture()
+                text = ''.join(path.read_text() for path in (setup.REPO / 'gnome').iterdir())
+                assert 'tiling-mode-enabled=true' in text
+                assert 'enabled-extensions=[]' in text
+                assert 'private' not in text, text
+            ''')
+            result = subprocess.run(['dbus-run-session', '--', sys.executable, '-c', script, str(Path(__file__).parent)], env=environment, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

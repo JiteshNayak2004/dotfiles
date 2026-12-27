@@ -10,7 +10,7 @@ menu-button-appearance='Icon'
 search-entry-border-radius=(true, 25)
 
 [auto-move-windows]
-application-list=['obsidian_obsidian.desktop:5', 'kitty.desktop:1', 'firefox_firefox.desktop:2', 'teams-for-linux_teams-for-linux.desktop:3', 'spotify_spotify.desktop:4', 'zotero.desktop:5']
+application-list=['obsidian_obsidian.desktop:4', 'kitty.desktop:1', 'firefox_firefox.desktop:2', 'teams-for-linux_teams-for-linux.desktop:3', 'spotify_spotify.desktop:3', 'zotero.desktop:4', 'code.desktop:1']
 
 [dash-to-dock]
 dash-max-icon-size=40
@@ -24,6 +24,61 @@ show-trash=false
 check-x11wayland=true
 icon-size='standard'
 show-home=true
+
+[forge]
+auto-exit-tabbed=false
+default-window-layout='tabbed'
+focus-border-toggle=false
+preview-hint-enabled=false
+quick-settings-enabled=true
+split-border-toggle=false
+tabbed-tiling-mode-enabled=true
+tiling-mode-enabled=true
+window-gap-hidden-on-single=true
+window-gap-size=uint32 1
+
+[forge/keybindings]
+con-split-horizontal=['<Super>z']
+con-split-layout-toggle=['<Alt>e']
+con-split-vertical=['<Super>v']
+con-stacked-layout-toggle=['<Shift><Super>s']
+con-tabbed-layout-toggle=['<Alt>w']
+con-tabbed-showtab-decoration-toggle=['<Control><Alt>y']
+focus-border-toggle=['<Super>x']
+mod-mask-mouse-tile='Super'
+prefs-app-launch=@as []
+prefs-tiling-toggle=['<Alt>t']
+window-focus-down=['<Super>j']
+window-focus-left=['<Alt>h']
+window-focus-right=['<Alt>l']
+window-focus-up=['<Super>k']
+window-gap-size-decrease=['<Control><Super>minus']
+window-gap-size-increase=['<Control><Super>plus']
+window-move-down=['<Shift><Super>j']
+window-move-left=['<Shift><Super>h']
+window-move-right=['<Shift><Super>l']
+window-move-up=['<Shift><Super>k']
+window-resize-bottom-decrease=['<Shift><Control><Super>i']
+window-resize-bottom-increase=['<Control><Super>u']
+window-resize-left-decrease=['<Shift><Control><Super>o']
+window-resize-left-increase=['<Control><Super>y']
+window-resize-right-decrease=['<Shift><Control><Super>y']
+window-resize-right-increase=['<Control><Super>o']
+window-resize-top-decrease=['<Shift><Control><Super>u']
+window-resize-top-increase=['<Control><Super>i']
+window-snap-center=['<Control><Alt>c']
+window-snap-one-third-left=['<Control><Alt>d']
+window-snap-one-third-right=['<Control><Alt>g']
+window-snap-two-third-left=['<Control><Alt>e']
+window-snap-two-third-right=['<Control><Alt>t']
+window-swap-down=['<Control><Super>j']
+window-swap-last-active=['<Shift><Super>Return']
+window-swap-left=['<Control><Super>h']
+window-swap-right=['<Control><Super>l']
+window-swap-up=['<Control><Super>k']
+window-toggle-always-float=['<Shift><Super>c']
+window-toggle-float=['<Super>c']
+workspace-active-tile-toggle=['<Shift><Super>w']
 
 [pop-shell]
 activate-launcher=@as []
@@ -68,8 +123,4 @@ toggle-tiling=@as []
 
 [tiling-assistant]
 active-window-hint-color='rgb(211,70,21)'
-restore-window=['<Alt><Shift><Super>Down']
-tile-left-half=['<Alt><Shift><Super>Left', '<Super>KP_4']
-tile-maximize=['<Alt><Shift><Super>Up', '<Super>KP_5']
-tile-right-half=['<Alt><Shift><Super>Right', '<Super>KP_6']
 tiling-popup-all-workspace=true

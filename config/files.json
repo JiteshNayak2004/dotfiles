@@ -138,6 +138,12 @@
     "target": "pop-shell/config.json"
   },
   {
+    "component": "gnome",
+    "source": "gnome/forge/overrides.css",
+    "root": "config",
+    "target": "forge/overrides.css"
+  },
+  {
     "component": "desktop",
     "source": "scripts/rofi-double-ctrl",
     "root": "home",

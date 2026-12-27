@@ -19,22 +19,10 @@
       "installed": true
     },
     {
-      "uuid": "auto-move-windows@gnome-shell-extensions.gcampax.github.com",
-      "name": "Auto Move Windows",
-      "version": 59,
+      "uuid": "Bluetooth-Battery-Meter@maniacx.github.com",
+      "name": "Bluetooth Battery Meter",
+      "version": 50,
       "shell_versions": [
-        "46"
-      ],
-      "origin": "user",
-      "enabled": true,
-      "installed": true
-    },
-    {
-      "uuid": "bluetooth-battery-monitor@v8v88v8v88.com",
-      "name": "Bluetooth Battery Monitor",
-      "version": 11,
-      "shell_versions": [
-        "45",
         "46",
         "47",
         "48",
@@ -49,14 +37,15 @@
     {
       "uuid": "bluetooth-quick-connect@bjarosze.gmail.com",
       "name": "Bluetooth Quick Connect",
-      "version": 55,
+      "version": 56,
       "shell_versions": [
         "45",
         "46",
         "47",
         "48",
         "49",
-        "50"
+        "50",
+        "51"
       ],
       "origin": "user",
       "enabled": true,
@@ -90,9 +79,9 @@
       "installed": true
     },
     {
-      "uuid": "focus-changer@heartmire",
-      "name": "Focus changer",
-      "version": 27,
+      "uuid": "forge@jcrussell.github.io",
+      "name": "Forge",
+      "version": null,
       "shell_versions": [
         "45",
         "46",
@@ -107,9 +96,19 @@
       "installed": true
     },
     {
-      "uuid": "focus@scaryrawr.github.io",
-      "enabled": true,
-      "installed": false
+      "uuid": "forge@jmmaranan.com",
+      "name": "Forge",
+      "version": 89,
+      "shell_versions": [
+        "45",
+        "46",
+        "47",
+        "48",
+        "49"
+      ],
+      "origin": "user",
+      "enabled": false,
+      "installed": true
     },
     {
       "uuid": "gnome-ddc-brightness-contrast@leoleguizamon97.github.io",
@@ -201,7 +200,7 @@
         "50"
       ],
       "origin": "user",
-      "enabled": true,
+      "enabled": false,
       "installed": true
     }
   ]

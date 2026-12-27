@@ -81,6 +81,7 @@ new machines receive portable defaults only.
 ./dotfiles apply --dry-run   # inspect planned replacements/settings
 ./dotfiles apply             # back up conflicts, link files, apply settings
 ./dotfiles update            # fast-forward from upstream, then apply
+./dotfiles capture           # save this machine's GNOME settings/extensions into the repo
 ./dotfiles refresh           # reload tmux/restart an already-active task service
 ./dotfiles doctor            # report missing dependencies and file drift
 ./dotfiles deps              # install missing locked plugins/tools/add-ons
@@ -93,6 +94,15 @@ or a diverged branch. Changed plugin/add-on manifests trigger dependency setup
 before apply; changed system-package lists are reported for explicit apt setup. Commit/push intentional shared-config edits before updating
 other machines. Existing plugins at a different revision or with local edits are
 left alone with an actionable error; dependency versions are changed deliberately.
+
+Files are symlinks into this checkout, so edits to them only need a commit and push.
+GNOME settings live in dconf instead: run `./dotfiles capture` on a GNOME 46 machine,
+review `git diff`, then commit and push. Capture leaves out Bluetooth device lists,
+saved window titles and other extension state.
+
+The Forge tiling extension is not on extensions.gnome.org. `deps` runs
+`scripts/install-forge.sh`, which builds the commit in `gnome/forge/commit` with
+`gnome/forge/local.patch` applied.
 
 Files are linked individually from [config/files.json](config/files.json).
 Existing files/symlinks are backed up before replacement. Directory conflicts or

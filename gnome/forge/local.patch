@@ -1,0 +1,114 @@
+diff --git a/lib/extension/command.js b/lib/extension/command.js
+index e5a5100..4a2093c 100644
+--- a/lib/extension/command.js
++++ b/lib/extension/command.js
+@@ -151,13 +151,19 @@ export class CommandHandler extends GObject.Object {
+         if (!focusNodeWindow) {
+           focusNodeWindow = wm.findNodeWindow(wm.focusMetaWindow);
+         }
++        if (moved) {
++          wm.updateGroupFocus(prev);
++          wm.renderTree("move-window");
++        }
++        // Runs after the render queued above.
+         wm.queueEvent({
+           name: "move",
++          interval: 0,
+           callback: () => {
+             if (wm.eventQueue.length <= 0) {
+               wm.unfreezeRender();
+               // forge-ne1 (#324): the node captured at queue time can be gone
+-              // by the time this fires (>=220ms): null focus fallback, window
++              // by the time this fires: null focus fallback, window
+               // closed (removeChild nulls parentNode), or MetaWindow disposed
+               // after sleep/resume. Bail before touching parentNode/nodeValue.
+               if (
+@@ -179,10 +185,6 @@ export class CommandHandler extends GObject.Object {
+             }
+           },
+         });
+-        if (moved) {
+-          wm.updateGroupFocus(prev);
+-          wm.renderTree("move-window");
+-        }
+       },
+ 
+       Focus: (action, ctx) => {
+diff --git a/lib/extension/compat.js b/lib/extension/compat.js
+index 92669a4..2bb0ed0 100644
+--- a/lib/extension/compat.js
++++ b/lib/extension/compat.js
+@@ -50,6 +50,15 @@ export function maximize(metaWindow, flags = Meta.MaximizeFlags.BOTH) {
+   }
+ }
+ 
++/**
++ * Whether a new window can be moved and resized before its first frame. Not on
++ * Wayland, where it has no size yet (and Mutter 51 crashes the shell); Mutter 50
++ * dropped the X11 session.
++ */
++export function canMoveBeforeFirstFrame() {
++  return !IS_MUTTER_50_PLUS && !Meta.is_wayland_compositor();
++}
++
+ /**
+  * Only unmaximize a window that is maximized on some axis. On Mutter 51 an
+  * unmaximize request on a non-maximized window is no longer a no-op:
+diff --git a/lib/extension/window.js b/lib/extension/window.js
+index f055ed2..f1038ad 100644
+--- a/lib/extension/window.js
++++ b/lib/extension/window.js
+@@ -404,7 +404,7 @@ export class WindowManager extends GObject.Object {
+     return this.isFloatingExempt(metaWindow) !== wasExempt;
+   }
+ 
+-  queueEvent(eventObj, interval = 220) {
++  queueEvent(eventObj, interval = eventObj.interval ?? 220) {
+     // forge-2hbi: one event drains per interval, so a burst (held Super+J/K
+     // autorepeats ~30/s) built a backlog seconds long. An event whose callback
+     // reads live state opts in to coalescing: the pending one covers the repeat.
+@@ -1506,7 +1506,8 @@ export class WindowManager extends GObject.Object {
+     // Mutter 51 crashes the shell when a window that is not ready is unmaximized
+     // or resized: meta_window_move_resize_internal warns (priv->is_ready), then
+     // segfaults (forge-ext/forge#588). The first-frame handler renders it again.
+-    if (metaWindow.forgeAwaitingFirstFrame) return;
++    // On X11 the window can take its slot before it is drawn.
++    if (metaWindow.forgeAwaitingFirstFrame && !Compat.canMoveBeforeFirstFrame()) return;
+ 
+     Compat.unmaximize(metaWindow);
+ 
+@@ -2304,10 +2305,17 @@ export class WindowManager extends GObject.Object {
+             _metaWindow._forgeStackTimeoutId = 0;
+           }
+           _metaWindow._forgeTransientAbove = false;
++          // The actor is destroyed only after its close animation: leave the tree
++          // now so the other windows fill the gap at once.
++          if (windowActor.actorSignals) {
++            disconnectSignals(windowActor, windowActor.actorSignals);
++            this.windowDestroy(windowActor);
++          }
+         }),
+         metaWindow.connect("focus", (_metaWindowFocus) => {
+           this.queueEvent({
+             name: "focus-update",
++            interval: 0,
+             coalesce: true,
+             callback: () => {
+               // forge-09kp: a click that focuses a window and starts dragging it
+@@ -2332,6 +2340,7 @@ export class WindowManager extends GObject.Object {
+             if (this.floatingWindow(focusNodeWindow)) {
+               this.queueEvent({
+                 name: "raise-float",
++                interval: 0,
+                 coalesce: true,
+                 callback: () => {
+                   // Raise the focused float above the tiled grid (and other
+@@ -2509,6 +2518,8 @@ export class WindowManager extends GObject.Object {
+   }
+ 
+   windowDestroy(actor) {
++    // Marks the actor as handled for the window's "unmanaged" handler.
++    actor.actorSignals = undefined;
+     // Release any resources on the window
+     this._destroyActorBorder(actor, "border");
+     this._destroyActorBorder(actor, "splitBorder");
