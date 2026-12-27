@@ -1,0 +1,100 @@
+#!/usr/bin/python3
+"""Reconnect Wi-Fi the moment NetworkManager gives up after a drop.
+
+The router drops Wi-Fi once an hour. If its first WPA handshake afterwards fails,
+NetworkManager decides the saved password is wrong and pops up a password dialog.
+This listens for that state change and re-activates the connection straight away,
+which also cancels the dialog. Only a connection that has already worked is retried,
+and after MAX_TRIES failures in a row it stops, so a really changed password still asks.
+"""
+import gi
+gi.require_version("NM", "1.0")
+from gi.repository import GLib, NM
+
+MAX_TRIES = 6
+S, R = NM.DeviceState, NM.DeviceStateReason
+LEAVE_ALONE = {R.USER_REQUESTED, R.SLEEPING, R.CONNECTION_REMOVED, R.NEW_ACTIVATION}
+
+client = NM.Client.new(None)
+last_good = None   # last connection that reached "activated"
+tries = 0
+timer = 0
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def activate(dev):
+    global tries
+    if tries >= MAX_TRIES:
+        log(f"gave up after {tries} tries")
+        return
+    tries += 1
+    log(f"{dev.get_state().value_nick} -> reconnecting {last_good.get_id()} (try {tries})")
+
+    def done(c, res):
+        try:
+            c.activate_connection_finish(res)
+        except GLib.Error as e:
+            log(f"reconnect failed: {e.message}")
+
+    client.activate_connection_async(last_good, dev, None, None, done)
+
+
+def check(dev):
+    """Fallback: still stuck a while after the last state change."""
+    global timer
+    timer = 0
+    if not last_good or dev.get_state() not in (S.DISCONNECTED, S.NEED_AUTH):
+        return False
+    visible = any(ap.get_ssid() and ap.get_ssid().get_data() == ssid(last_good)
+                  for ap in dev.get_access_points())
+    if visible:
+        activate(dev)
+    if tries < MAX_TRIES:
+        timer = GLib.timeout_add(2000, check, dev)
+    return False
+
+
+def ssid(conn):
+    return conn.get_setting_wireless().get_ssid().get_data()
+
+
+def on_state(dev, new, old, reason):
+    global last_good, tries, timer
+    if timer:
+        GLib.source_remove(timer)
+        timer = 0
+    new, reason = S(new), R(reason)
+    if new == S.ACTIVATED:
+        last_good, tries = dev.get_active_connection().get_connection(), 0
+        return
+    if not last_good:
+        return
+    if new == S.NEED_AUTH:
+        ac = dev.get_active_connection()
+        if ac and ac.get_connection() and ac.get_connection().get_uuid() != last_good.get_uuid():
+            return                      # joining a different network: let it ask
+        if reason == R.SUPPLICANT_DISCONNECT:
+            activate(dev)               # the false "wrong password" case
+        else:
+            timer = GLib.timeout_add(2000, check, dev)
+    elif new == S.DISCONNECTED and reason not in LEAVE_ALONE:
+        timer = GLib.timeout_add(1000, check, dev)
+
+
+def main():
+    global last_good
+    dev = next((d for d in client.get_devices() if d.get_device_type() == NM.DeviceType.WIFI), None)
+    if not dev:
+        raise SystemExit("no Wi-Fi device found")
+    if dev.get_state() == S.ACTIVATED:
+        last_good = dev.get_active_connection().get_connection()
+    dev.connect("state-changed", on_state)
+    log(f"watching {dev.get_iface()}, last good: {last_good.get_id() if last_good else None}")
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    main()

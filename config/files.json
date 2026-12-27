@@ -188,5 +188,17 @@
     "source": "tasks/dotfiles-tasks.service",
     "root": "config",
     "target": "systemd/user/dotfiles-tasks.service"
+  },
+  {
+    "component": "wifi",
+    "source": "scripts/wifi-watchdog",
+    "root": "home",
+    "target": ".local/bin/wifi-watchdog"
+  },
+  {
+    "component": "wifi",
+    "source": "systemd/wifi-watchdog.service",
+    "root": "config",
+    "target": "systemd/user/wifi-watchdog.service"
   }
 ]

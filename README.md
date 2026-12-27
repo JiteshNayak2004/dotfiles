@@ -60,7 +60,7 @@ task contents. Credentials remain in `~/.config/zsh/dotfiles-secrets.zsh`.
 Shell-only customizations may go in `$XDG_CONFIG_HOME/dotfiles/local.zsh`.
 
 Components: `shell`, `terminal`, `nvim`, `editors`, `desktop`, `tasks`, `gnome`,
-`firefox`. All are selected by default. Select a subset for a headless machine:
+`firefox`, `wifi` (reconnects Wi-Fi when NetworkManager gives up after a drop). All are selected by default. Select a subset for a headless machine:
 
 ```sh
 ./dotfiles setup --non-interactive --notebook /path/to/Notebook \
@@ -113,7 +113,8 @@ from shared preferences while preserving existing machine-local SSH connections.
 are merged using delimited managed blocks; the rest of each file is preserved.
 Firefox must be closed before applying browser files.
 
-GNOME settings are applied only from a GNOME 46 session. Available enabled
+GNOME settings are applied only from a GNOME 46 or 42 session. On 42, Forge is skipped
+and extensions that are already enabled stay enabled. Available enabled
 extensions are restored; unavailable extensions are reported. Monitor preferences,
 experimental scaling, and the LG shortcut are excluded unless opted in. App IDs
 for Auto Move Windows/favorites are captured from the source installation and may

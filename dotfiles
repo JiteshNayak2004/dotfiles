@@ -28,7 +28,7 @@ HOME = Path.home()
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', HOME / '.config'))
 DATA = Path(os.environ.get('XDG_DATA_HOME', HOME / '.local/share'))
 STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state')) / 'dotfiles'
-DEFAULT_COMPONENTS = ['shell', 'terminal', 'nvim', 'editors', 'desktop', 'tasks', 'gnome', 'firefox']
+DEFAULT_COMPONENTS = ['shell', 'terminal', 'nvim', 'editors', 'desktop', 'tasks', 'gnome', 'firefox', 'wifi']
 GNOME_BASES = {'wm': '/org/gnome/desktop/wm/', 'mutter': '/org/gnome/mutter/', 'media-keys': '/org/gnome/settings-daemon/plugins/media-keys/', 'interface': '/org/gnome/desktop/interface/', 'input-sources': '/org/gnome/desktop/input-sources/', 'extensions': '/org/gnome/shell/extensions/', 'shell': '/org/gnome/shell/', 'peripherals': '/org/gnome/desktop/peripherals/'}
 # State the extensions write for themselves, and saved window titles: never captured.
 GNOME_SKIP_KEYS = {'device-list', 'prefs-visible-page', 'recently-installed-apps', 'update-notifier-project-version', 'last-version-installed', 'config-sync-mtimes', 'config-version', 'css-last-update', 'css-updated', 'gnome-overrides-snapshot'}
@@ -361,8 +361,8 @@ def gnome_plan(config):
     if 'GNOME' not in os.environ.get('XDG_CURRENT_DESKTOP', '').upper() or not os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
         raise ValueError('Apply GNOME settings from a logged-in GNOME desktop session')
     version = re.search(r'\d+', output('gnome-shell', '--version')).group()
-    if version != '46':
-        raise ValueError(f'GNOME {version} detected; captured settings support GNOME 46. Deselect gnome to install other components.')
+    if version not in ['42', '46']:
+        raise ValueError(f'GNOME {version} detected; captured settings support GNOME 42 and 46. Deselect gnome to install other components.')
     bases = dict(GNOME_BASES)
     if not config.get('hardware_settings', False):
         del bases['peripherals']
@@ -372,6 +372,8 @@ def gnome_plan(config):
         ini = configparser.RawConfigParser(interpolation=None)
         ini.read(REPO / f'gnome/{name}.dconf')
         for section in ini.sections():
+            if version == '42' and section.split('/')[0] == 'forge':
+                continue  # Forge needs GNOME 45 or newer.
             if name == 'media-keys' and section == 'custom-keybindings/custom2' and not config.get('lg_monitor', False):
                 continue
             for key, value in ini.items(section):
@@ -384,7 +386,12 @@ def gnome_plan(config):
                     missing = set(requested) - installed
                     if missing:
                         print('UNAVAILABLE GNOME extensions (run deps): ' + ', '.join(sorted(missing)))
-                    value = repr([p for p in requested if p in installed])
+                    wanted = [p for p in requested if p in installed]
+                    if version == '42':
+                        # Without Forge, keep the extensions this machine already uses.
+                        current = ast.literal_eval(output('dconf', 'read', base + key).removeprefix('@as ') or '[]')
+                        wanted = current + [p for p in wanted if p not in current]
+                    value = repr(wanted)
                 if name == 'media-keys' and key == 'command':
                     # Resolve captured helper commands without assuming username or checkout path.
                     command = shlex.split(ast.literal_eval(value))
@@ -589,6 +596,9 @@ def install_gnome_extensions():
             continue
         name = item['uuid']
         if name == 'forge@jcrussell.github.io':
+            if int(version) < 45:
+                print(f'UNAVAILABLE: {name} for GNOME {version}')
+                continue
             try:
                 run('bash', REPO / 'scripts/install-forge.sh')
             except (OSError, subprocess.CalledProcessError) as error:
@@ -687,6 +697,10 @@ def refresh(config):
         run('systemctl', '--user', 'daemon-reload')
         if subprocess.run(['systemctl', '--user', 'is-active', '--quiet', 'dotfiles-tasks.service']).returncode == 0:
             run('systemctl', '--user', 'restart', 'dotfiles-tasks.service')
+    if 'wifi' in config['components'] and shutil.which('systemctl'):
+        run('systemctl', '--user', 'daemon-reload')
+        run('systemctl', '--user', 'enable', 'wifi-watchdog.service')
+        run('systemctl', '--user', 'restart', 'wifi-watchdog.service')
     print('Open a new terminal. Reopen editors/Firefox. Log out/in for GNOME extensions and autostart.')
 
 
