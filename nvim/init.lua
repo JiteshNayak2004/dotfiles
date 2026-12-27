@@ -23,6 +23,18 @@ vim.keymap.set('n', '<C-a>', 'ggVG', { noremap = true, silent = true, desc = 'Se
 vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>')
 vim.keymap.set('n', '<leader>cd', '<cmd>lcd %:h<CR>', { noremap = true, desc = 'Set cwd to current file directory' })
 
+-- p always pastes the last yank: deleting or pasting over text doesn't replace it.
+-- To cut (move text), select it and press x. An explicit register ("add) still works.
+vim.keymap.set('x', 'p', 'P', { desc = 'Paste over selection, keep yank' })
+local function delete_only(key, modes)
+  vim.keymap.set(modes, key, function()
+    local default = vim.v.register == '+' or vim.v.register == '"'
+    return (default and '"_' or '') .. key
+  end, { expr = true, desc = 'Delete without replacing the yank' })
+end
+for _, key in ipairs({ 'd', 'D', 'c', 'C', 's', 'S' }) do delete_only(key, { 'n', 'x' }) end
+for _, key in ipairs({ 'x', 'X' }) do delete_only(key, 'n') end
+
 -- Window movement
 vim.keymap.set('n', '<leader>h', '<C-w>h', { noremap = true })
 vim.keymap.set('n', '<leader>j', '<C-w>j', { noremap = true })
@@ -152,6 +164,8 @@ require('fzf-lua').setup({
   -- allow multi-select so ctrl-q can send several grep hits to the quickfix list
   grep = {
     fzf_opts = { ["--multi"] = true },
+    -- fzf-lua blanks this variable unless it is set here (search gitignored files too)
+    RIPGREP_CONFIG_PATH = vim.fn.expand("~/.ripgreprc"),
   },
 })
 
@@ -539,3 +553,31 @@ vim.cmd [[match ExtraWhitespace /\s\+$/]]
 require('lsp')
 
 
+
+-- Open the current Markdown file in Doom Emacs's live preview.
+vim.api.nvim_create_user_command('MarkdownPreview', function()
+  local path = vim.api.nvim_buf_get_name(0)
+  if not path:match('%.md$') or vim.fn.filereadable(path) == 0 then
+    vim.notify('MarkdownPreview requires a saved .md file', vim.log.levels.WARN)
+    return
+  end
+  if vim.bo.modified then
+    vim.notify('Save this file before running MarkdownPreview', vim.log.levels.WARN)
+    return
+  end
+  if vim.fn.executable('emacs') == 0 then
+    vim.notify('Emacs is not available on PATH', vim.log.levels.ERROR)
+    return
+  end
+  local job = vim.fn.jobstart({ 'emacs', path, '--md' }, {
+    detach = true,
+    on_exit = function(_, code)
+      if code ~= 0 then
+        vim.notify('Markdown preview: Emacs exited with code ' .. code, vim.log.levels.ERROR)
+      end
+    end,
+  })
+  if job <= 0 then
+    vim.notify('Could not start Emacs for Markdown preview', vim.log.levels.ERROR)
+  end
+end, { desc = 'Preview current Markdown file in Doom Emacs' })

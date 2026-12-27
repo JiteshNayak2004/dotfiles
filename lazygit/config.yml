@@ -1,2 +1,23 @@
 os:
   edit: "nvim {{filename}}"
+
+# Ctrl+T opens the diff in revisa. -d is required: revisa compares directories, not files.
+customCommands:
+  - key: <c-t>
+    context: files
+    description: Open changes since HEAD in revisa
+    command: git difftool -d -t revisa HEAD -- {{.SelectedPath | quote}}
+  - key: <c-t>
+    context: commits,subCommits
+    description: Open commit in revisa
+    command: git difftool -d -t revisa {{.SelectedCommit.Hash}}^ {{.SelectedCommit.Hash}}
+  - key: <c-t>
+    context: localBranches
+    description: Compare branch in revisa
+    prompts:
+      - type: input
+        title: "Show what {{.SelectedLocalBranch.Name}} adds on top of:"
+        key: Base
+        suggestions:
+          preset: refs
+    command: git difftool -d -t revisa {{.Form.Base | quote}}...{{.SelectedLocalBranch.Name | quote}}

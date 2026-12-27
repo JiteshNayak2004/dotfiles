@@ -1,0 +1,43 @@
+#!/bin/bash
+# fzf picker for kitty themes with live preview (like fzf-lua colorschemes).
+# Moving the cursor recolours every kitty window; Enter keeps it, Esc restores the old one.
+set -euo pipefail
+
+CONF_DIR="$HOME/.config/kitty"
+THEMES="$CONF_DIR/themes"
+CURRENT="$CONF_DIR/current-theme.conf"
+ZIP="$HOME/.cache/kitty/kitty-themes.zip"
+
+# One-time: unpack kitty's theme cache (kitty +kitten themes downloads it).
+if [ ! -d "$THEMES" ]; then
+  [ -f "$ZIP" ] || kitty +kitten themes --dump-theme Dracula >/dev/null
+  mkdir -p "$THEMES"
+  python3 -I - "$ZIP" "$THEMES" <<'PY'
+import sys, zipfile, os
+z = zipfile.ZipFile(sys.argv[1])
+for n in z.namelist():
+    if n.endswith('.conf') and '/themes/' in n:
+        open(os.path.join(sys.argv[2], os.path.basename(n)), 'wb').write(z.read(n))
+PY
+fi
+
+# kitty.conf must include the theme file last so it overrides the colours set above it.
+grep -qx 'include current-theme.conf' "$CONF_DIR/kitty.conf" ||
+  printf '\n# Set by kitty-theme-picker\ninclude current-theme.conf\n' >> "$CONF_DIR/kitty.conf"
+
+backup=$(mktemp)
+[ -f "$CURRENT" ] && cp "$CURRENT" "$backup"
+
+apply="cp '$THEMES'/{}.conf '$CURRENT' && pkill -USR1 -x kitty"  # fzf single-quotes {} itself
+
+if choice=$(ls "$THEMES" | sed 's/\.conf$//' |
+    fzf --prompt='kitty theme> ' --height=40% --reverse \
+        --bind "focus:execute-silent($apply)"); then
+  cp "$THEMES/$choice.conf" "$CURRENT"
+  echo "Theme: $choice"
+else
+  if [ -s "$backup" ]; then cp "$backup" "$CURRENT"; else : > "$CURRENT"; fi
+  echo "Unchanged"
+fi
+pkill -USR1 -x kitty
+rm -f "$backup"

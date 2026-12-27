@@ -61,7 +61,7 @@ bindkey -v
 export KEYTIMEOUT=1
 
 # Zoxide initialization
-# eval "$(zoxide init zsh)"
+# eval "$(zoxide init zsh --no-cmd)"
 # Initialize fasd
 command -v fasd >/dev/null && eval "$(fasd --init auto)"
 
@@ -71,6 +71,8 @@ bindkey '^l' autosuggest-accept
 # fuzzy file search
 
 # Aliases
+#fzf
+
 # tmux
 alias tn='tmux -u  new -s'
 alias tls='tmux -u ls'
@@ -197,3 +199,31 @@ bindkey -M viins "^F" fzf-file-widget
 
 # Credentials remain machine-local and are loaded last.
 [ -f "$HOME/.config/zsh/dotfiles-secrets.zsh" ] && source "$HOME/.config/zsh/dotfiles-secrets.zsh"
+
+# Track directories with zoxide while keeping fasd's z command.
+eval "$(zoxide init zsh --no-cmd)"
+
+# Search zoxide's saved directories without changing fasd's z command.
+zi() {
+  local dir
+  dir=$(command zoxide query --interactive -- "$@") && builtin cd -- "$dir"
+}
+_zoxide_fuzzy_widget() {
+  zi
+  zle reset-prompt
+}
+zle -N _zoxide_fuzzy_widget
+bindkey -M viins '^[z' _zoxide_fuzzy_widget
+bindkey -M vicmd '^[z' _zoxide_fuzzy_widget
+bindkey -M viins '^D' fzf-cd-widget
+bindkey -M vicmd '^D' fzf-cd-widget
+
+# Editor for Claude Code Ctrl+G, git, etc.
+export VISUAL=nvim
+export EDITOR=nvim
+
+# fzf picker for kitty colour themes
+alias theme='kitty-theme-picker'
+
+# rg defaults (searches gitignored files); nvim fzf-lua reads the same file, see nvim/init.lua
+export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"

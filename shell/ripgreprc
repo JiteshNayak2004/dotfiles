@@ -1,0 +1,3 @@
+# Search files listed in .gitignore too (hidden files are still skipped).
+# To respect .gitignore for one search: rg --ignore ...
+--no-ignore

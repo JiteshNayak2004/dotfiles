@@ -10,7 +10,7 @@
     "vim.easymotion": false,
     "vim.handleKeys": { "<C-p>": false },
 
-    "extensions.autoUpdate": false,
+    "extensions.autoUpdate": "off",
     "telemetry.telemetryLevel": "off",
     "workbench.enableExperiments": false,
     "workbench.settings.enableNaturalLanguageSearch": false,
@@ -23,6 +23,7 @@
     },
     "workbench.secondarySideBar.defaultVisibility": "hidden",
     "claudeCode.preferredLocation": "panel",
+    "claudeCode.enableNewConversationShortcut": true,
     "remote.SSH.connectTimeout": 90,
     "editor.fontSize": 16,
     "workbench.iconTheme": "vs-minimal",

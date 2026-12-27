@@ -18,6 +18,12 @@
     "target": "git/ignore"
   },
   {
+    "component": "shell",
+    "source": "shell/ripgreprc",
+    "root": "home",
+    "target": ".ripgreprc"
+  },
+  {
     "component": "terminal",
     "source": ".tmux.conf",
     "root": "home",
@@ -37,9 +43,21 @@
   },
   {
     "component": "terminal",
+    "source": "scripts/tmux-open-link.sh",
+    "root": "home",
+    "target": ".local/bin/dotfiles-tmux-open-link"
+  },
+  {
+    "component": "terminal",
     "source": "kitty/kitty.conf",
     "root": "config",
     "target": "kitty/kitty.conf"
+  },
+  {
+    "component": "terminal",
+    "source": "scripts/kitty-theme-picker",
+    "root": "home",
+    "target": ".local/bin/kitty-theme-picker"
   },
   {
     "component": "nvim",
@@ -131,6 +149,13 @@
     "source": "scripts/rofi-powermenu",
     "root": "home",
     "target": ".local/bin/rofi-powermenu",
+    "x11": false
+  },
+  {
+    "component": "desktop",
+    "source": "scripts/rofi-wallpaper",
+    "root": "home",
+    "target": ".local/bin/rofi-wallpaper",
     "x11": false
   },
   {
